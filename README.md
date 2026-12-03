@@ -1,2 +1,2 @@
-# it4403_movie_finder
-Movie discovery site using TMDB API
+# Movie Finder
+Movie discovery site using TMDB API created for IT4403 class.
