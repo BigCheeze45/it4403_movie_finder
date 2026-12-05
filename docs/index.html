@@ -1,1 +1,333 @@
-<h1>Hello, world!</h1>
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description"
+    content="Movie Finder: Discover trending films, search movies, actors, directors, and composers, and keep a personal film diary.">
+  <meta name="theme-color" content="#0b0d12">
+  <title>Movie Finder</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="#/trending" class="brand" data-nav="trending" aria-label="Movie Finder Home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="3" width="20" height="18" rx="2.5"></rect>
+            <line x1="7" y1="3" x2="7" y2="21"></line>
+            <line x1="17" y1="3" x2="17" y2="21"></line>
+            <line x1="2" y1="9" x2="7" y2="9"></line>
+            <line x1="2" y1="15" x2="7" y2="15"></line>
+            <line x1="17" y1="9" x2="22" y2="9"></line>
+            <line x1="17" y1="15" x2="22" y2="15"></line>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-title">Movie Finder</span>
+          <span class="brand-subtitle">TMDB Explorer &amp; Film Diary</span>
+        </span>
+      </a>
+
+      <nav class="primary-nav" aria-label="Primary views">
+        <div class="tab-list" role="tablist" aria-label="Application views">
+          <button type="button" id="tab-trending" class="tab-btn is-active" role="tab" aria-selected="true"
+            aria-controls="panel-trending" data-tab="trending">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
+              <polyline points="17 6 23 6 23 12"></polyline>
+            </svg>
+            <span>Trending</span>
+          </button>
+
+          <button type="button" id="tab-search" class="tab-btn" role="tab" aria-selected="false"
+            aria-controls="panel-search" data-tab="search">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <span>Search</span>
+          </button>
+
+          <button type="button" id="tab-diary" class="tab-btn" role="tab" aria-selected="false"
+            aria-controls="panel-diary" data-tab="diary">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+            </svg>
+            <span>Diary</span>
+            <span id="diary-count-pill" class="count-pill" aria-label="Logged films count">0</span>
+          </button>
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" class="main-shell">
+    <!-- TAB 1: TRENDING / DISCOVERY -->
+    <section id="panel-trending" class="tab-panel is-active" role="tabpanel" aria-labelledby="tab-trending"
+      data-panel="trending">
+      <div id="trending-hero" class="hero-spotlight" aria-live="polite"></div>
+
+      <div class="section-toolbar">
+        <div class="toolbar-heading">
+          <h1 id="trending-heading">Trending &amp; Discovery</h1>
+          <p id="trending-subheading" class="muted-text">Curated feeds powered by The Movie Database</p>
+        </div>
+
+        <div class="feed-controls" role="group" aria-label="Discovery feed selector">
+          <button type="button" class="pill-btn is-active" data-feed="trending_day">Trending Today</button>
+          <button type="button" class="pill-btn" data-feed="trending_week">This Week</button>
+          <button type="button" class="pill-btn" data-feed="popular">Popular</button>
+          <button type="button" class="pill-btn" data-feed="top_rated">Top Rated</button>
+          <button type="button" class="pill-btn" data-feed="now_playing">Now Playing</button>
+        </div>
+      </div>
+
+      <div id="genre-strip" class="genre-strip" role="group" aria-label="Filter by genre"></div>
+
+      <div id="trending-status" class="status-banner" role="status" aria-live="polite" hidden></div>
+
+      <div id="trending-grid" class="media-grid"></div>
+
+      <div class="load-more-row">
+        <button type="button" id="trending-load-more" class="btn btn-secondary" hidden>Load More Films</button>
+      </div>
+    </section>
+
+    <!-- TAB 2: SEARCH -->
+    <section id="panel-search" class="tab-panel" role="tabpanel" aria-labelledby="tab-search" data-panel="search"
+      hidden>
+      <div class="search-header">
+        <div>
+          <h1>Search TMDB</h1>
+          <p class="muted-text">Find movies, actors, directors, composers, and crew members.</p>
+        </div>
+
+        <form id="search-form" class="search-form" role="search">
+          <div class="search-input-wrap">
+            <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+              stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <label for="search-input" class="sr-only">Search movies or people</label>
+            <input type="search" id="search-input" name="q" placeholder="Search titles, actors, directors, composers..."
+              autocomplete="off" spellcheck="false">
+            <button type="button" id="search-clear-btn" class="icon-clear-btn" aria-label="Clear search"
+              hidden>Clear</button>
+          </div>
+          <button type="submit" class="btn btn-primary">Search</button>
+        </form>
+
+        <div class="search-controls-row">
+          <div class="segmented-control" role="group" aria-label="Search scope">
+            <button type="button" class="segment-btn is-active" data-scope="multi">All</button>
+            <button type="button" class="segment-btn" data-scope="movie">Movies</button>
+            <button type="button" class="segment-btn" data-scope="person">People</button>
+          </div>
+
+          <div id="recent-searches" class="recent-searches" aria-label="Recent searches"></div>
+        </div>
+      </div>
+
+      <div id="search-meta" class="results-meta" role="status" aria-live="polite"></div>
+      <div id="search-status" class="status-banner" role="status" aria-live="polite" hidden></div>
+      <div id="search-grid" class="media-grid"></div>
+
+      <div class="load-more-row">
+        <button type="button" id="search-load-more" class="btn btn-secondary" hidden>Load More Results</button>
+      </div>
+    </section>
+
+    <!-- TAB 3: DIARY -->
+    <section id="panel-diary" class="tab-panel" role="tabpanel" aria-labelledby="tab-diary" data-panel="diary" hidden>
+      <div class="diary-header">
+        <div>
+          <h1>Film Diary</h1>
+          <p class="muted-text">Log watched films, ratings, and personal notes. Stored locally in your browser.</p>
+        </div>
+
+        <div class="diary-actions">
+          <button type="button" id="diary-add-btn" class="btn btn-primary">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            <span>Log a Film</span>
+          </button>
+          <button type="button" id="diary-export-btn" class="btn btn-secondary">Export JSON</button>
+          <label class="btn btn-secondary file-upload-label">
+            <span>Import JSON</span>
+            <input type="file" id="diary-import-input" accept="application/json,.json" hidden>
+          </label>
+        </div>
+      </div>
+
+      <section class="diary-stats" aria-label="Diary statistics">
+        <article class="stat-card">
+          <span class="stat-label">Films Logged</span>
+          <strong id="stat-total" class="stat-value">0</strong>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Average Rating</span>
+          <strong id="stat-avg-rating" class="stat-value">--</strong>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Watched This Month</span>
+          <strong id="stat-month" class="stat-value">0</strong>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Rewatches</span>
+          <strong id="stat-rewatches" class="stat-value">0</strong>
+        </article>
+      </section>
+
+      <div class="diary-filters">
+        <div class="diary-filter-search">
+          <label for="diary-filter-input" class="sr-only">Filter diary entries</label>
+          <input type="search" id="diary-filter-input" placeholder="Filter logged titles, tags, or thoughts...">
+        </div>
+
+        <div class="diary-filter-selects">
+          <label class="select-field">
+            <span>Rating</span>
+            <select id="diary-rating-filter">
+              <option value="all">All ratings</option>
+              <option value="4">4.0+ stars</option>
+              <option value="3">3.0+ stars</option>
+              <option value="rewatch">Rewatches only</option>
+            </select>
+          </label>
+
+          <label class="select-field">
+            <span>Sort by</span>
+            <select id="diary-sort-select">
+              <option value="date_desc">Watch Date (Newest)</option>
+              <option value="date_asc">Watch Date (Oldest)</option>
+              <option value="rating_desc">Rating (Highest)</option>
+              <option value="rating_asc">Rating (Lowest)</option>
+              <option value="title_asc">Title (A-Z)</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div id="diary-list" class="diary-list"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <!-- <p>Movie Finder POC &mdash; Single Page Application built with HTML5, CSS3, and Vanilla ES Modules.</p>
+      <p class="muted-text">Film metadata and images provided by TMDB via Cloudflare Worker proxy. Diary logs remain in local browser storage.</p> -->
+    </div>
+  </footer>
+
+  <!-- MOVIE / PERSON DETAIL MODAL -->
+  <dialog id="detail-dialog" class="modal-dialog modal-detail" aria-labelledby="detail-dialog-title">
+    <div class="modal-surface">
+      <button type="button" class="modal-close-btn" data-close-dialog="detail-dialog" aria-label="Close details">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+      <div id="detail-dialog-body" class="detail-body"></div>
+    </div>
+  </dialog>
+
+  <!-- DIARY LOG / EDIT MODAL -->
+  <dialog id="diary-dialog" class="modal-dialog modal-form" aria-labelledby="diary-dialog-title">
+    <div class="modal-surface">
+      <div class="modal-header">
+        <h2 id="diary-dialog-title">Log a Film</h2>
+        <button type="button" class="modal-close-btn" data-close-dialog="diary-dialog" aria-label="Close diary form">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <form id="diary-form" class="diary-form">
+        <input type="hidden" id="diary-entry-id">
+        <input type="hidden" id="diary-tmdb-id">
+        <input type="hidden" id="diary-poster-path">
+        <input type="hidden" id="diary-release-year">
+
+        <div id="diary-movie-lookup-group" class="form-group">
+          <label for="diary-title-input">Film Title <span class="required-mark">*</span></label>
+          <div class="lookup-row">
+            <input type="text" id="diary-title-input" required maxlength="160"
+              placeholder="Enter a movie title or search TMDB..." autocomplete="off">
+            <button type="button" id="diary-lookup-btn" class="btn btn-secondary btn-sm">Match TMDB</button>
+          </div>
+          <div id="diary-lookup-results" class="lookup-results" hidden></div>
+        </div>
+
+        <div id="diary-selected-preview" class="selected-movie-preview" hidden></div>
+
+        <div class="form-row-two">
+          <div class="form-group">
+            <label for="diary-date-input">Date Watched <span class="required-mark">*</span></label>
+            <input type="date" id="diary-date-input" required>
+          </div>
+
+          <div class="form-group">
+            <label for="diary-rating-range">
+              Rating: <output id="diary-rating-output" for="diary-rating-range">4.0 / 5.0</output>
+            </label>
+            <input type="range" id="diary-rating-range" min="0.5" max="5" step="0.5" value="4">
+          </div>
+        </div>
+
+        <div class="form-row-two">
+          <div class="form-group">
+            <label for="diary-tags-input">Tags (comma-separated)</label>
+            <input type="text" id="diary-tags-input" maxlength="100" placeholder="theater, sci-fi, comfort-watch">
+          </div>
+
+          <div class="form-group checkbox-group">
+            <label class="checkbox-label">
+              <input type="checkbox" id="diary-rewatch-input">
+              <span>This was a rewatch</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="diary-notes-input">General Thoughts &amp; Review</label>
+          <textarea id="diary-notes-input" rows="4" maxlength="2000"
+            placeholder="What stood out? Direction, score, performances, atmosphere..."></textarea>
+          <div class="field-hint">
+            <span id="diary-notes-count">0</span> / 2000 characters
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-dialog="diary-dialog">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="diary-save-btn">Save Entry</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+
+</html>
