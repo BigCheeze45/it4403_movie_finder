@@ -130,7 +130,7 @@ export function renderTrendingGrid() {
   renderTrendingHero(items[0]);
 
   const fragment = document.createDocumentFragment();
-  items.forEach((movie) => {
+  items.slice(1).forEach((movie) => {
     fragment.appendChild(createMovieCard(movie, loggedIds));
   });
   dom.trendingGrid.replaceChildren(fragment);
@@ -139,6 +139,18 @@ export function renderTrendingGrid() {
   dom.trendingLoadMore.hidden = !hasMore;
   dom.trendingLoadMore.disabled = trendingState.loading;
   dom.trendingLoadMore.textContent = trendingState.loading ? 'Loading...' : 'Load More Films';
+}
+
+function dedupeMoviesById(movies) {
+  const seenIds = new Set();
+  return movies.filter((movie) => {
+    const id = movie?.id;
+    if (id === undefined || id === null || seenIds.has(id)) {
+      return false;
+    }
+    seenIds.add(id);
+    return true;
+  });
 }
 
 async function fetchTrendingFeed({ append = false } = {}) {
@@ -172,7 +184,8 @@ async function fetchTrendingFeed({ append = false } = {}) {
     const results = Array.isArray(response.results) ? response.results : [];
     trendingState.page = response.page || targetPage;
     trendingState.totalPages = Math.min(response.total_pages || 1, 20);
-    trendingState.items = append ? [...trendingState.items, ...results] : results;
+    const combined = append ? [...trendingState.items, ...results] : results;
+    trendingState.items = dedupeMoviesById(combined);
     trendingState.loading = false;
     updateTrendingHeadings();
     renderTrendingGrid();
