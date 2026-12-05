@@ -290,17 +290,14 @@
         <input type="hidden" id="diary-poster-path">
         <input type="hidden" id="diary-release-year">
 
-        <div id="diary-movie-lookup-group" class="form-group">
+        <div id="diary-movie-lookup-group" class="form-group autocomplete-group">
           <label for="diary-title-input">Film Title <span class="required-mark">*</span></label>
-          <div class="lookup-row">
-            <input type="text" id="diary-title-input" required maxlength="160"
-              placeholder="Enter a movie title or search TMDB..." autocomplete="off">
-            <button type="button" id="diary-lookup-btn" class="btn btn-secondary btn-sm">Match TMDB</button>
-          </div>
-          <div id="diary-lookup-results" class="lookup-results" hidden></div>
+          <input type="text" id="diary-title-input" required maxlength="160"
+            placeholder="Start typing a film title (min. 3 chars)..." autocomplete="off"
+            role="combobox" aria-autocomplete="list" aria-expanded="false"
+            aria-controls="diary-lookup-results">
+          <div id="diary-lookup-results" class="lookup-results" role="listbox" aria-label="TMDB film suggestions" hidden></div>
         </div>
-
-        <div id="diary-selected-preview" class="selected-movie-preview" hidden></div>
 
         <div class="form-row-two">
           <div class="form-group">

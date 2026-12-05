@@ -28,12 +28,17 @@ import {
   showToast,
 } from './utils.js';
 
+const MIN_AUTOCOMPLETE_CHARS = 3;
+const AUTOCOMPLETE_DEBOUNCE_MS = 280;
+
 const diaryState = {
   query: '',
   ratingFilter: 'all',
   sortBy: 'date_desc',
   pendingDeleteId: null,
   lookupAbortController: null,
+  lookupDebounceTimer: null,
+  activeLookupIndex: -1,
 };
 
 const dom = {
@@ -58,10 +63,9 @@ const dom = {
   diaryTmdbId: document.getElementById('diary-tmdb-id'),
   diaryPosterPath: document.getElementById('diary-poster-path'),
   diaryReleaseYear: document.getElementById('diary-release-year'),
+  diaryLookupGroup: document.getElementById('diary-movie-lookup-group'),
   diaryTitleInput: document.getElementById('diary-title-input'),
-  diaryLookupBtn: document.getElementById('diary-lookup-btn'),
   diaryLookupResults: document.getElementById('diary-lookup-results'),
-  diarySelectedPreview: document.getElementById('diary-selected-preview'),
   diaryDateInput: document.getElementById('diary-date-input'),
   diaryRatingInput: document.getElementById('diary-rating-input'),
   diaryStarPicker: document.getElementById('diary-star-picker'),
@@ -180,27 +184,6 @@ export function renderDiaryView() {
   dom.diaryList.replaceChildren(fragment);
 }
 
-function updateSelectedMoviePreview({ title, releaseYear, posterPath, tmdbId }) {
-  if (!tmdbId && !posterPath) {
-    dom.diarySelectedPreview.hidden = true;
-    dom.diarySelectedPreview.innerHTML = '';
-    return;
-  }
-
-  const posterUrl = getImageUrl(posterPath, 'w185');
-  dom.diarySelectedPreview.hidden = false;
-  dom.diarySelectedPreview.innerHTML = `
-    <div class="preview-thumb">
-      ${posterUrl ? `<img src="${posterUrl}" alt="${escapeHtml(title)} poster">` : filmPlaceholderSvg('No Poster')}
-    </div>
-    <div class="preview-meta">
-      <strong>${escapeHtml(title)}</strong>
-      <span>${releaseYear ? `Released ${escapeHtml(releaseYear)} • ` : ''}Linked to TMDB #${escapeHtml(tmdbId)}</span>
-    </div>
-    <button type="button" class="btn btn-ghost btn-sm" id="clear-linked-movie">Unlink</button>
-  `;
-}
-
 function ensureDiaryStarPickerButtons() {
   if (dom.diaryStarPicker.children.length === 5) return;
 
@@ -260,10 +243,67 @@ function setDiaryRating(ratingValue) {
   renderDiaryStarPicker(numeric);
 }
 
-export function openDiaryFormModal({ entry = null, prefillMovie = null } = {}) {
-  dom.diaryForm.reset();
+function closeDiaryLookupResults() {
   dom.diaryLookupResults.hidden = true;
   dom.diaryLookupResults.innerHTML = '';
+  diaryState.activeLookupIndex = -1;
+  dom.diaryTitleInput.setAttribute('aria-expanded', 'false');
+  dom.diaryTitleInput.removeAttribute('aria-activedescendant');
+}
+
+function cancelPendingDiaryLookup() {
+  window.clearTimeout(diaryState.lookupDebounceTimer);
+  diaryState.lookupDebounceTimer = null;
+  if (diaryState.lookupAbortController) {
+    diaryState.lookupAbortController.abort();
+    diaryState.lookupAbortController = null;
+  }
+}
+
+function getLookupOptionButtons() {
+  return Array.from(dom.diaryLookupResults.querySelectorAll('[data-pick-tmdb-id]'));
+}
+
+function setActiveLookupOption(nextIndex) {
+  const options = getLookupOptionButtons();
+  if (!options.length) {
+    diaryState.activeLookupIndex = -1;
+    dom.diaryTitleInput.removeAttribute('aria-activedescendant');
+    return;
+  }
+
+  diaryState.activeLookupIndex = nextIndex;
+  options.forEach((btn, idx) => {
+    const isActive = idx === nextIndex;
+    btn.classList.toggle('is-active', isActive);
+    btn.setAttribute('aria-selected', String(isActive));
+  });
+
+  if (nextIndex >= 0 && options[nextIndex]) {
+    dom.diaryTitleInput.setAttribute('aria-activedescendant', options[nextIndex].id);
+    options[nextIndex].scrollIntoView({ block: 'nearest' });
+  } else {
+    dom.diaryTitleInput.removeAttribute('aria-activedescendant');
+  }
+}
+
+function selectDiaryLookupOption(option) {
+  const tmdbId = Number(option.dataset.pickTmdbId);
+  const title = option.dataset.pickTitle;
+  const releaseYear = option.dataset.pickYear === 'N/A' ? '' : option.dataset.pickYear;
+  const posterPath = option.dataset.pickPoster || '';
+
+  dom.diaryTmdbId.value = String(tmdbId);
+  dom.diaryTitleInput.value = title;
+  dom.diaryReleaseYear.value = releaseYear;
+  dom.diaryPosterPath.value = posterPath;
+  closeDiaryLookupResults();
+}
+
+export function openDiaryFormModal({ entry = null, prefillMovie = null } = {}) {
+  cancelPendingDiaryLookup();
+  dom.diaryForm.reset();
+  closeDiaryLookupResults();
 
   let source = entry;
   if (!source && prefillMovie && prefillMovie.tmdbId) {
@@ -283,7 +323,6 @@ export function openDiaryFormModal({ entry = null, prefillMovie = null } = {}) {
     dom.diaryTagsInput.value = Array.isArray(source.tags) ? source.tags.join(', ') : '';
     dom.diaryRewatchInput.checked = Boolean(source.rewatch);
     dom.diaryNotesInput.value = source.notes || '';
-    updateSelectedMoviePreview(source);
   } else if (prefillMovie) {
     dom.diaryDialogTitle.textContent = 'Log a Film';
     dom.diaryEntryId.value = '';
@@ -295,7 +334,6 @@ export function openDiaryFormModal({ entry = null, prefillMovie = null } = {}) {
     dom.diaryTagsInput.value = '';
     dom.diaryRewatchInput.checked = false;
     dom.diaryNotesInput.value = '';
-    updateSelectedMoviePreview(prefillMovie);
   } else {
     dom.diaryDialogTitle.textContent = 'Log a Film';
     dom.diaryEntryId.value = '';
@@ -307,8 +345,6 @@ export function openDiaryFormModal({ entry = null, prefillMovie = null } = {}) {
     dom.diaryTagsInput.value = '';
     dom.diaryRewatchInput.checked = false;
     dom.diaryNotesInput.value = '';
-    dom.diarySelectedPreview.hidden = true;
-    dom.diarySelectedPreview.innerHTML = '';
   }
 
   setDiaryRating(initialRating);
@@ -319,8 +355,9 @@ export function openDiaryFormModal({ entry = null, prefillMovie = null } = {}) {
 
 async function runDiaryTmdbLookup() {
   const query = dom.diaryTitleInput.value.trim();
-  if (!query) {
-    showToast('Type a film title first to match with TMDB.', 'info');
+  if (query.length < MIN_AUTOCOMPLETE_CHARS) {
+    cancelPendingDiaryLookup();
+    closeDiaryLookupResults();
     return;
   }
 
@@ -331,10 +368,15 @@ async function runDiaryTmdbLookup() {
   diaryState.lookupAbortController = controller;
 
   dom.diaryLookupResults.hidden = false;
+  dom.diaryTitleInput.setAttribute('aria-expanded', 'true');
+  diaryState.activeLookupIndex = -1;
+  dom.diaryTitleInput.removeAttribute('aria-activedescendant');
   dom.diaryLookupResults.innerHTML = '<div class="lookup-status">Searching TMDB...</div>';
 
   try {
     const res = await searchTmdb('movie', query, 1, controller.signal);
+    if (controller.signal.aborted || dom.diaryTitleInput.value.trim() !== query) return;
+
     const matches = (res.results || []).slice(0, 6);
     if (!matches.length) {
       dom.diaryLookupResults.innerHTML = '<div class="lookup-status">No TMDB matches found. You can still save your entry manually.</div>';
@@ -342,22 +384,27 @@ async function runDiaryTmdbLookup() {
     }
 
     dom.diaryLookupResults.innerHTML = matches
-      .map((movie) => {
+      .map((movie, index) => {
         const thumb = getImageUrl(movie.poster_path, 'w185');
         const year = formatYear(movie.release_date);
+        const yearLabel = year !== 'N/A' ? year : 'Year unknown';
         return `
           <button
             type="button"
+            id="diary-lookup-option-${index}"
             class="lookup-option"
+            role="option"
+            aria-selected="false"
+            tabindex="-1"
             data-pick-tmdb-id="${movie.id}"
             data-pick-title="${escapeHtml(movie.title)}"
             data-pick-year="${year}"
             data-pick-poster="${escapeHtml(movie.poster_path || '')}"
           >
-            ${thumb ? `<img src="${thumb}" alt="" loading="lazy">` : ''}
+            ${thumb ? `<img src="${thumb}" alt="" loading="lazy">` : '<span class="lookup-option-fallback" aria-hidden="true">No img</span>'}
             <span class="lookup-option-text">
               <strong>${escapeHtml(movie.title)}</strong>
-              <span>${year}</span>
+              <span>${yearLabel}</span>
             </span>
           </button>
         `;
@@ -529,31 +576,57 @@ export function bindDiaryEvents({ onDiaryChange } = {}) {
     dom.diaryNotesCount.textContent = String(dom.diaryNotesInput.value.length);
   });
 
-  dom.diaryLookupBtn.addEventListener('click', runDiaryTmdbLookup);
+  dom.diaryTitleInput.addEventListener('input', () => {
+    cancelPendingDiaryLookup();
+    dom.diaryTmdbId.value = '';
+    dom.diaryPosterPath.value = '';
+    dom.diaryReleaseYear.value = '';
+    const query = dom.diaryTitleInput.value.trim();
+    if (query.length < MIN_AUTOCOMPLETE_CHARS) {
+      closeDiaryLookupResults();
+      return;
+    }
+
+    diaryState.lookupDebounceTimer = window.setTimeout(() => {
+      runDiaryTmdbLookup();
+    }, AUTOCOMPLETE_DEBOUNCE_MS);
+  });
+
+  dom.diaryTitleInput.addEventListener('keydown', (event) => {
+    if (dom.diaryLookupResults.hidden) return;
+    const options = getLookupOptionButtons();
+
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      closeDiaryLookupResults();
+      return;
+    }
+
+    if (!options.length) return;
+
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      const next = (diaryState.activeLookupIndex + 1) % options.length;
+      setActiveLookupOption(next);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      const next = diaryState.activeLookupIndex <= 0 ? options.length - 1 : diaryState.activeLookupIndex - 1;
+      setActiveLookupOption(next);
+    } else if (event.key === 'Enter' && diaryState.activeLookupIndex >= 0) {
+      event.preventDefault();
+      const activeOption = options[diaryState.activeLookupIndex];
+      if (activeOption) {
+        selectDiaryLookupOption(activeOption);
+      }
+    }
+  });
 
   dom.diaryLookupResults.addEventListener('click', (event) => {
     const option = event.target.closest('[data-pick-tmdb-id]');
     if (!option) return;
-    const tmdbId = Number(option.dataset.pickTmdbId);
-    const title = option.dataset.pickTitle;
-    const releaseYear = option.dataset.pickYear === 'N/A' ? '' : option.dataset.pickYear;
-    const posterPath = option.dataset.pickPoster || '';
-
-    dom.diaryTmdbId.value = String(tmdbId);
-    dom.diaryTitleInput.value = title;
-    dom.diaryReleaseYear.value = releaseYear;
-    dom.diaryPosterPath.value = posterPath;
-    dom.diaryLookupResults.hidden = true;
-    updateSelectedMoviePreview({ title, releaseYear, posterPath, tmdbId });
-  });
-
-  dom.diarySelectedPreview.addEventListener('click', (event) => {
-    if (event.target.id !== 'clear-linked-movie') return;
-    dom.diaryTmdbId.value = '';
-    dom.diaryPosterPath.value = '';
-    dom.diaryReleaseYear.value = '';
-    dom.diarySelectedPreview.hidden = true;
-    dom.diarySelectedPreview.innerHTML = '';
+    selectDiaryLookupOption(option);
+    dom.diaryTitleInput.focus();
   });
 
   dom.diaryForm.addEventListener('submit', (event) => {
@@ -583,8 +656,24 @@ export function bindDiaryEvents({ onDiaryChange } = {}) {
   });
 
   dom.diaryDialog.addEventListener('click', (event) => {
+    if (!dom.diaryLookupResults.hidden && !event.target.closest('#diary-movie-lookup-group')) {
+      closeDiaryLookupResults();
+    }
     if (event.target === dom.diaryDialog) {
       closeDialogCleanly(dom.diaryDialog);
     }
+  });
+
+  dom.diaryDialog.addEventListener('cancel', (event) => {
+    if (!dom.diaryLookupResults.hidden) {
+      event.preventDefault();
+      closeDiaryLookupResults();
+      dom.diaryTitleInput.focus();
+    }
+  });
+
+  dom.diaryDialog.addEventListener('close', () => {
+    cancelPendingDiaryLookup();
+    closeDiaryLookupResults();
   });
 }
