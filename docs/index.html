@@ -85,8 +85,7 @@
         </div>
 
         <div class="feed-controls" role="group" aria-label="Discovery feed selector">
-          <button type="button" class="pill-btn is-active" data-feed="trending_day">Trending Today</button>
-          <button type="button" class="pill-btn" data-feed="trending_week">This Week</button>
+          <button type="button" class="pill-btn is-active" data-feed="trending_week">This Week</button>
           <button type="button" class="pill-btn" data-feed="popular">Popular</button>
           <button type="button" class="pill-btn" data-feed="top_rated">Top Rated</button>
           <button type="button" class="pill-btn" data-feed="now_playing">Now Playing</button>
@@ -131,8 +130,8 @@
 
         <div class="search-controls-row">
           <div class="segmented-control" role="group" aria-label="Search scope">
-            <button type="button" class="segment-btn is-active" data-scope="multi">All</button>
-            <button type="button" class="segment-btn" data-scope="movie">Movies</button>
+            <button type="button" class="segment-btn" data-scope="multi">All</button>
+            <button type="button" class="segment-btn is-active" data-scope="movie">Movies</button>
             <button type="button" class="segment-btn" data-scope="person">People</button>
           </div>
 
@@ -154,7 +153,7 @@
       <div class="diary-header">
         <div>
           <h1>Film Diary</h1>
-          <p class="muted-text">Log watched films, ratings, and personal notes. Stored locally in your browser.</p>
+          <p class="muted-text">Log watched films, ratings, and personal notes.</p>
         </div>
 
         <div class="diary-actions">
@@ -166,9 +165,32 @@
             </svg>
             <span>Log a Film</span>
           </button>
-          <button type="button" id="diary-export-btn" class="btn btn-secondary">Export JSON</button>
+          <div class="export-menu-wrap">
+            <button
+              type="button"
+              id="diary-export-btn"
+              class="btn btn-secondary"
+              aria-haspopup="menu"
+              aria-expanded="false"
+              aria-controls="diary-export-menu"
+            >
+              <span>Export</span>
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </button>
+            <div id="diary-export-menu" class="export-menu" role="menu" hidden>
+              <button type="button" class="export-menu-item" role="menuitem" data-export-format="json">
+                Export as JSON
+              </button>
+              <button type="button" class="export-menu-item" role="menuitem" data-export-format="csv">
+                Export as CSV
+              </button>
+            </div>
+          </div>
           <label class="btn btn-secondary file-upload-label">
-            <span>Import JSON</span>
+            <span>Import</span>
             <input type="file" id="diary-import-input" accept="application/json,.json" hidden>
           </label>
         </div>
@@ -287,10 +309,16 @@
           </div>
 
           <div class="form-group">
-            <label for="diary-rating-range">
-              Rating: <output id="diary-rating-output" for="diary-rating-range">4.0 / 5.0</output>
-            </label>
-            <input type="range" id="diary-rating-range" min="0.5" max="5" step="0.5" value="4">
+            <span id="diary-rating-label" class="field-label">
+              Rating: <output id="diary-rating-output">4.0 / 5.0</output>
+            </span>
+            <input type="hidden" id="diary-rating-input" value="4">
+            <div
+              id="diary-star-picker"
+              class="star-picker"
+              role="radiogroup"
+              aria-labelledby="diary-rating-label"
+            ></div>
           </div>
         </div>
 
