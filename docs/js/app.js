@@ -33,8 +33,8 @@ import {
   importDiaryEntriesFromJson,
   loadDiaryEntries,
   loadRecentSearches,
-  loadSampleDiaryEntries,
   saveRecentSearch,
+  serializeDiaryEntriesToCsv,
   upsertDiaryEntry,
 } from './storage.js';
 
@@ -64,7 +64,7 @@ const state = {
   },
   search: {
     query: '',
-    scope: 'multi',
+    scope: 'movie',
     page: 1,
     totalPages: 1,
     totalResults: 0,
@@ -111,6 +111,7 @@ const dom = {
 
   diaryAddBtn: document.getElementById('diary-add-btn'),
   diaryExportBtn: document.getElementById('diary-export-btn'),
+  diaryExportMenu: document.getElementById('diary-export-menu'),
   diaryImportInput: document.getElementById('diary-import-input'),
   statTotal: document.getElementById('stat-total'),
   statAvgRating: document.getElementById('stat-avg-rating'),
@@ -136,7 +137,8 @@ const dom = {
   diaryLookupResults: document.getElementById('diary-lookup-results'),
   diarySelectedPreview: document.getElementById('diary-selected-preview'),
   diaryDateInput: document.getElementById('diary-date-input'),
-  diaryRatingRange: document.getElementById('diary-rating-range'),
+  diaryRatingInput: document.getElementById('diary-rating-input'),
+  diaryStarPicker: document.getElementById('diary-star-picker'),
   diaryRatingOutput: document.getElementById('diary-rating-output'),
   diaryTagsInput: document.getElementById('diary-tags-input'),
   diaryRewatchInput: document.getElementById('diary-rewatch-input'),
@@ -186,7 +188,7 @@ function buildHashForRoute(tab, extra = {}) {
   if (tab === 'search') {
     const params = new URLSearchParams();
     if (extra.q) params.set('q', extra.q);
-    if (extra.scope && extra.scope !== 'multi') params.set('scope', extra.scope);
+    if (extra.scope && extra.scope !== 'movie') params.set('scope', extra.scope);
     const qs = params.toString();
     return qs ? `#/search?${qs}` : '#/search';
   }
@@ -205,7 +207,7 @@ function parseRouteFromHash() {
     q: params.get('q') || '',
     scope: ['multi', 'movie', 'person'].includes(params.get('scope'))
       ? params.get('scope')
-      : 'multi',
+      : 'movie',
   };
 }
 
@@ -686,10 +688,9 @@ function renderDiaryView() {
     dom.diaryList.innerHTML = `
       <div class="empty-state">
         <h3>Your film diary is empty</h3>
-        <p>Log movies you have watched along with dates, ratings, tags, and thoughts. Everything stays saved in your browser.</p>
+        <p>Log movies you have watched along with dates, ratings, tags, and thoughts.</p>
         <div class="empty-suggestions">
           <button type="button" class="btn btn-primary" id="empty-log-btn">Log Your First Film</button>
-          <button type="button" class="btn btn-secondary" id="empty-sample-btn">Load Sample Entries</button>
         </div>
       </div>
     `;
@@ -1198,6 +1199,47 @@ function updateSelectedMoviePreview({ title, releaseYear, posterPath, tmdbId }) 
   `;
 }
 
+function renderDiaryStarPicker(activeRating, previewRating = null) {
+  const displayRating = previewRating !== null ? previewRating : Number(activeRating) || 0;
+  const full = Math.floor(displayRating);
+  const hasHalf = displayRating - full >= 0.5;
+  const currentRounded = Math.round(Number(activeRating) || 0);
+
+  let html = '';
+  for (let i = 1; i <= 5; i += 1) {
+    let stateClass = 'is-empty';
+    let filled = false;
+    if (i <= full) {
+      stateClass = 'is-full';
+      filled = true;
+    } else if (i === full + 1 && hasHalf) {
+      stateClass = 'is-half';
+      filled = true;
+    }
+
+    html += `
+      <button
+        type="button"
+        class="star-picker-btn ${stateClass}"
+        role="radio"
+        aria-checked="${i === currentRounded}"
+        aria-label="${i} ${i === 1 ? 'star' : 'stars'}"
+        data-star-value="${i}"
+      >
+        ${starIcon(filled)}
+      </button>
+    `;
+  }
+  dom.diaryStarPicker.innerHTML = html;
+}
+
+function setDiaryRating(ratingValue) {
+  const numeric = Math.min(5, Math.max(0.5, Number(ratingValue) || 4));
+  dom.diaryRatingInput.value = String(numeric);
+  dom.diaryRatingOutput.value = `${numeric.toFixed(1)} / 5.0`;
+  renderDiaryStarPicker(numeric);
+}
+
 function openDiaryFormModal({ entry = null, prefillMovie = null } = {}) {
   dom.diaryForm.reset();
   dom.diaryLookupResults.hidden = true;
@@ -1208,6 +1250,7 @@ function openDiaryFormModal({ entry = null, prefillMovie = null } = {}) {
     source = findEntryByTmdbId(prefillMovie.tmdbId);
   }
 
+  let initialRating = 4;
   if (source) {
     dom.diaryDialogTitle.textContent = 'Edit Diary Entry';
     dom.diaryEntryId.value = source.id;
@@ -1216,7 +1259,7 @@ function openDiaryFormModal({ entry = null, prefillMovie = null } = {}) {
     dom.diaryReleaseYear.value = source.releaseYear || '';
     dom.diaryTitleInput.value = source.title || '';
     dom.diaryDateInput.value = source.watchedDate || getTodayIsoDate();
-    dom.diaryRatingRange.value = String(source.rating || 4);
+    initialRating = source.rating || 4;
     dom.diaryTagsInput.value = Array.isArray(source.tags) ? source.tags.join(', ') : '';
     dom.diaryRewatchInput.checked = Boolean(source.rewatch);
     dom.diaryNotesInput.value = source.notes || '';
@@ -1229,7 +1272,6 @@ function openDiaryFormModal({ entry = null, prefillMovie = null } = {}) {
     dom.diaryReleaseYear.value = prefillMovie.releaseYear || '';
     dom.diaryTitleInput.value = prefillMovie.title || '';
     dom.diaryDateInput.value = getTodayIsoDate();
-    dom.diaryRatingRange.value = '4';
     dom.diaryTagsInput.value = '';
     dom.diaryRewatchInput.checked = false;
     dom.diaryNotesInput.value = '';
@@ -1242,7 +1284,6 @@ function openDiaryFormModal({ entry = null, prefillMovie = null } = {}) {
     dom.diaryReleaseYear.value = '';
     dom.diaryTitleInput.value = '';
     dom.diaryDateInput.value = getTodayIsoDate();
-    dom.diaryRatingRange.value = '4';
     dom.diaryTagsInput.value = '';
     dom.diaryRewatchInput.checked = false;
     dom.diaryNotesInput.value = '';
@@ -1250,7 +1291,7 @@ function openDiaryFormModal({ entry = null, prefillMovie = null } = {}) {
     dom.diarySelectedPreview.innerHTML = '';
   }
 
-  dom.diaryRatingOutput.value = `${Number(dom.diaryRatingRange.value).toFixed(1)} / 5.0`;
+  setDiaryRating(initialRating);
   dom.diaryNotesCount.textContent = String(dom.diaryNotesInput.value.length);
   openDialogCleanly(dom.diaryDialog);
   dom.diaryTitleInput.focus();
@@ -1308,23 +1349,38 @@ async function runDiaryTmdbLookup() {
   }
 }
 
-function handleExportDiary() {
+function toggleExportMenu(forceOpen = null) {
+  const isOpen = !dom.diaryExportMenu.hidden;
+  const nextOpen = forceOpen !== null ? forceOpen : !isOpen;
+  dom.diaryExportMenu.hidden = !nextOpen;
+  dom.diaryExportBtn.setAttribute('aria-expanded', String(nextOpen));
+}
+
+function handleExportDiary(format = 'json') {
+  toggleExportMenu(false);
   const entries = loadDiaryEntries();
   if (!entries.length) {
     showToast('Your diary is empty. Log a film before exporting.', 'info');
     return;
   }
 
-  const blob = new Blob([JSON.stringify(entries, null, 2)], { type: 'application/json' });
+  const isCsv = format === 'csv';
+  const payload = isCsv
+    ? `\uFEFF${serializeDiaryEntriesToCsv(entries)}`
+    : JSON.stringify(entries, null, 2);
+  const mimeType = isCsv ? 'text/csv;charset=utf-8' : 'application/json';
+  const extension = isCsv ? 'csv' : 'json';
+
+  const blob = new Blob([payload], { type: mimeType });
   const objectUrl = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = objectUrl;
-  link.download = `movie-finder-diary-${getTodayIsoDate()}.json`;
+  link.download = `movie-finder-diary-${getTodayIsoDate()}.${extension}`;
   document.body.appendChild(link);
   link.click();
   link.remove();
   URL.revokeObjectURL(objectUrl);
-  showToast(`Exported ${entries.length} diary entries.`, 'success');
+  showToast(`Exported ${entries.length} diary entries as ${extension.toUpperCase()}.`, 'success');
 }
 
 async function handleImportDiary(file) {
@@ -1509,7 +1565,26 @@ function bindEvents() {
 
   // Diary controls
   dom.diaryAddBtn.addEventListener('click', () => openDiaryFormModal());
-  dom.diaryExportBtn.addEventListener('click', handleExportDiary);
+  dom.diaryExportBtn.addEventListener('click', (event) => {
+    event.stopPropagation();
+    toggleExportMenu();
+  });
+  dom.diaryExportMenu.addEventListener('click', (event) => {
+    const option = event.target.closest('[data-export-format]');
+    if (!option) return;
+    handleExportDiary(option.dataset.exportFormat);
+  });
+  document.addEventListener('click', (event) => {
+    if (!dom.diaryExportMenu.hidden && !event.target.closest('.export-menu-wrap')) {
+      toggleExportMenu(false);
+    }
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !dom.diaryExportMenu.hidden) {
+      toggleExportMenu(false);
+      dom.diaryExportBtn.focus();
+    }
+  });
   dom.diaryImportInput.addEventListener('change', (event) => {
     const file = event.target.files?.[0];
     handleImportDiary(file);
@@ -1533,12 +1608,6 @@ function bindEvents() {
   dom.diaryList.addEventListener('click', (event) => {
     if (event.target.id === 'empty-log-btn') {
       openDiaryFormModal();
-      return;
-    }
-    if (event.target.id === 'empty-sample-btn') {
-      loadSampleDiaryEntries();
-      refreshActiveViewsAfterDiaryChange();
-      showToast('Loaded sample diary entries.', 'success');
       return;
     }
 
@@ -1573,8 +1642,34 @@ function bindEvents() {
   });
 
   // Diary modal interactions
-  dom.diaryRatingRange.addEventListener('input', () => {
-    dom.diaryRatingOutput.value = `${Number(dom.diaryRatingRange.value).toFixed(1)} / 5.0`;
+  dom.diaryStarPicker.addEventListener('click', (event) => {
+    const starBtn = event.target.closest('[data-star-value]');
+    if (!starBtn) return;
+    setDiaryRating(Number(starBtn.dataset.starValue));
+  });
+
+  dom.diaryStarPicker.addEventListener('mouseover', (event) => {
+    const starBtn = event.target.closest('[data-star-value]');
+    if (!starBtn) return;
+    renderDiaryStarPicker(dom.diaryRatingInput.value, Number(starBtn.dataset.starValue));
+  });
+
+  dom.diaryStarPicker.addEventListener('mouseleave', () => {
+    renderDiaryStarPicker(dom.diaryRatingInput.value);
+  });
+
+  dom.diaryStarPicker.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowRight' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      const next = Math.min(5, Math.floor(Number(dom.diaryRatingInput.value) || 0) + 1);
+      setDiaryRating(next);
+      dom.diaryStarPicker.querySelector(`[data-star-value="${next}"]`)?.focus();
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') {
+      event.preventDefault();
+      const next = Math.max(1, Math.ceil(Number(dom.diaryRatingInput.value) || 1) - 1);
+      setDiaryRating(next);
+      dom.diaryStarPicker.querySelector(`[data-star-value="${next}"]`)?.focus();
+    }
   });
 
   dom.diaryNotesInput.addEventListener('input', () => {
@@ -1620,7 +1715,7 @@ function bindEvents() {
       releaseYear: dom.diaryReleaseYear.value || '',
       title,
       watchedDate: dom.diaryDateInput.value || getTodayIsoDate(),
-      rating: Number(dom.diaryRatingRange.value),
+      rating: Number(dom.diaryRatingInput.value),
       tags: dom.diaryTagsInput.value,
       rewatch: dom.diaryRewatchInput.checked,
       notes: dom.diaryNotesInput.value,

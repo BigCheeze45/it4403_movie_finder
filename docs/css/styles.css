@@ -78,6 +78,10 @@ button {
   cursor: pointer;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -783,6 +787,48 @@ h3 {
   gap: 8px;
 }
 
+.export-menu-wrap {
+  position: relative;
+}
+
+.export-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 25;
+  min-width: 190px;
+  padding: 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface-elevated);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.export-menu[hidden] {
+  display: none;
+}
+
+.export-menu-item {
+  width: 100%;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 0.86rem;
+  font-weight: 500;
+  text-align: left;
+}
+
+.export-menu-item:hover,
+.export-menu-item:focus-visible {
+  background: var(--bg-surface-hover);
+  color: var(--accent);
+}
+
 .file-upload-label {
   position: relative;
   overflow: hidden;
@@ -1480,7 +1526,8 @@ h3 {
   gap: 6px;
 }
 
-.form-group label {
+.form-group label,
+.form-group .field-label {
   font-size: 0.86rem;
   font-weight: 600;
   color: var(--text-secondary);
@@ -1507,9 +1554,50 @@ h3 {
   border-color: var(--accent);
 }
 
-.form-group input[type="range"] {
-  accent-color: var(--accent);
-  height: 36px;
+.star-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-canvas);
+  width: fit-content;
+}
+
+.star-picker-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  transition: transform 0.12s ease, color 0.12s ease;
+}
+
+.star-picker-btn svg {
+  width: 22px;
+  height: 22px;
+}
+
+.star-picker-btn.is-full {
+  color: var(--accent);
+}
+
+.star-picker-btn.is-half {
+  color: var(--accent);
+  opacity: 0.65;
+}
+
+.star-picker-btn:hover {
+  transform: scale(1.12);
+}
+
+.star-picker-btn:focus-visible {
+  outline: 2px solid rgba(229, 169, 60, 0.55);
 }
 
 .form-row-two {

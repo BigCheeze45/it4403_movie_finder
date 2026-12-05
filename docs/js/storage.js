@@ -181,46 +181,6 @@ export function filterAndSortEntries(entries, { query = '', ratingFilter = 'all'
   });
 }
 
-export function loadSampleDiaryEntries() {
-  const existing = loadDiaryEntries();
-  if (existing.length > 0) return existing;
-
-  const today = getTodayIsoDate();
-  const sampleEntries = [
-    {
-      id: generateId(),
-      tmdbId: 693134,
-      title: 'Dune: Part Two',
-      releaseYear: '2024',
-      posterPath: '/1pdfLvkbY9ohJlCjQH2CZjjYVvJ.jpg',
-      watchedDate: today,
-      rating: 4.5,
-      rewatch: false,
-      tags: ['imax', 'sci-fi', 'score'],
-      notes: 'Massive scale and sound design. Hans Zimmer score paired with Greig Fraser cinematography gives every desert sequence real weight.',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    },
-    {
-      id: generateId(),
-      tmdbId: 27205,
-      title: 'Inception',
-      releaseYear: '2010',
-      posterPath: '/oYuLEt3zVCKq57qu2F8dT7NIa6f.jpg',
-      watchedDate: '2026-11-18',
-      rating: 5,
-      rewatch: true,
-      tags: ['thriller', 'heist', 'nolan'],
-      notes: 'Still remarkably tight pacing across nested timelines. Every cross-cut in the final act lands with clarity.',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    },
-  ];
-
-  saveDiaryEntries(sampleEntries);
-  return sampleEntries;
-}
-
 export function importDiaryEntriesFromJson(jsonText) {
   const parsed = JSON.parse(jsonText);
   if (!Array.isArray(parsed)) {
@@ -255,6 +215,52 @@ export function importDiaryEntriesFromJson(jsonText) {
   const merged = [...imported, ...existing];
   saveDiaryEntries(merged);
   return imported.length;
+}
+
+function escapeCsvCell(value) {
+  const str = value === null || value === undefined ? '' : String(value);
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replaceAll('"', '""')}"`;
+  }
+  return str;
+}
+
+export function serializeDiaryEntriesToCsv(entries) {
+  const columns = [
+    'title',
+    'releaseYear',
+    'watchedDate',
+    'rating',
+    'rewatch',
+    'tags',
+    'notes',
+    'tmdbId',
+    'posterPath',
+    'id',
+    'createdAt',
+    'updatedAt',
+  ];
+
+  const headerRow = columns.join(',');
+  const dataRows = entries.map((entry) => {
+    const row = [
+      entry.title || '',
+      entry.releaseYear || '',
+      entry.watchedDate || '',
+      Number(entry.rating) || 0,
+      Boolean(entry.rewatch),
+      Array.isArray(entry.tags) ? entry.tags.join('; ') : '',
+      entry.notes || '',
+      entry.tmdbId ?? '',
+      entry.posterPath || '',
+      entry.id || '',
+      entry.createdAt || '',
+      entry.updatedAt || '',
+    ];
+    return row.map(escapeCsvCell).join(',');
+  });
+
+  return [headerRow, ...dataRows].join('\r\n');
 }
 
 export function loadRecentSearches() {
