@@ -214,56 +214,49 @@ export function refreshSearchIfPopulated() {
 }
 
 export function bindSearchEvents() {
-  dom.searchForm.addEventListener('submit', (event) => {
+  $('#search-form').on('submit', (event) => {
     event.preventDefault();
     window.clearTimeout(searchState.debounceTimer);
-    searchState.query = dom.searchInput.value;
+    searchState.query = $('#search-input').val();
     runSearch({ append: false, recordHistory: true });
   });
 
-  dom.searchInput.addEventListener('input', () => {
-    searchState.query = dom.searchInput.value;
-    dom.searchClearBtn.hidden = searchState.query.trim().length === 0;
+  $('#search-input').on('input', function () {
+    searchState.query = $(this).val();
+    $('#search-clear-btn').prop('hidden', searchState.query.trim().length === 0);
     window.clearTimeout(searchState.debounceTimer);
     searchState.debounceTimer = window.setTimeout(() => {
       runSearch({ append: false, recordHistory: false });
     }, 380);
   });
 
-  dom.searchClearBtn.addEventListener('click', () => {
-    dom.searchInput.value = '';
+  $('#search-clear-btn').on('click', () => {
+    $('#search-input').val('').trigger('focus');
     searchState.query = '';
     runSearch({ append: false, recordHistory: false });
-    dom.searchInput.focus();
   });
 
-  dom.scopeButtons.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      searchState.scope = btn.dataset.scope;
-      dom.scopeButtons.forEach((item) => item.classList.toggle('is-active', item === btn));
+  $('#panel-search')
+    .on('click', '[data-scope]', function () {
+      const $btn = $(this);
+      searchState.scope = $btn.attr('data-scope');
+      $('[data-scope]').removeClass('is-active');
+      $btn.addClass('is-active');
       if (searchState.query.trim()) {
         runSearch({ append: false, recordHistory: true });
       }
-    });
-  });
-
-  dom.searchLoadMore.addEventListener('click', () => {
-    runSearch({ append: true, recordHistory: false });
-  });
-
-  dom.panelSearch.addEventListener('click', (event) => {
-    const recentBtn = event.target.closest('[data-recent-query]');
-    if (recentBtn) {
-      const q = recentBtn.dataset.recentQuery;
-      dom.searchInput.value = q;
+    })
+    .on('click', '#search-load-more', () => {
+      runSearch({ append: true, recordHistory: false });
+    })
+    .on('click', '[data-recent-query]', function () {
+      const q = $(this).attr('data-recent-query') || '';
+      $('#search-input').val(q);
       searchState.query = q;
       runSearch({ append: false, recordHistory: true });
-      return;
-    }
-
-    if (event.target.closest('#clear-recent-btn')) {
+    })
+    .on('click', '#clear-recent-btn', () => {
       clearRecentSearches();
       renderRecentSearches();
-    }
-  });
+    });
 }

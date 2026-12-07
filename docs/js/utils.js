@@ -13,18 +13,19 @@ export const VALID_TABS = new Set(['trending', 'search', 'diary']);
 let lastFocusedElement = null;
 
 export function showToast(message, variant = 'info') {
-  const toastRegion = document.getElementById('toast-region');
-  if (!toastRegion) return;
+  const $toastRegion = $('#toast-region');
+  if (!$toastRegion.length) return;
 
-  const toast = document.createElement('div');
-  toast.className = `toast toast-${variant}`;
-  toast.textContent = message;
-  toastRegion.appendChild(toast);
-
-  window.setTimeout(() => {
-    toast.classList.add('is-leaving');
-    window.setTimeout(() => toast.remove(), 220);
-  }, 3200);
+  $('<div>')
+    .addClass(`toast toast-${variant}`)
+    .text(message)
+    .hide()
+    .appendTo($toastRegion)
+    .fadeIn(180)
+    .delay(3000)
+    .fadeOut(220, function () {
+      $(this).remove();
+    });
 }
 
 export function formatYear(dateString) {
@@ -107,17 +108,29 @@ export function setBanner(element, message, type = 'error') {
   element.innerHTML = `<span>${escapeHtml(message)}</span>`;
 }
 
+function syncModalScrollLock() {
+  const hasOpenModal = Boolean(document.querySelector('.modal-dialog[open]'));
+  document.documentElement.classList.toggle('is-modal-open', hasOpenModal);
+  document.body?.classList.toggle('is-modal-open', hasOpenModal);
+}
+
 export function openDialogCleanly(dialogEl) {
   lastFocusedElement = document.activeElement;
+  if (!dialogEl.dataset.scrollLockBound) {
+    dialogEl.dataset.scrollLockBound = 'true';
+    dialogEl.addEventListener('close', syncModalScrollLock);
+  }
   if (!dialogEl.open) {
     dialogEl.showModal();
   }
+  syncModalScrollLock();
 }
 
 export function closeDialogCleanly(dialogEl) {
   if (dialogEl.open) {
     dialogEl.close();
   }
+  syncModalScrollLock();
   if (lastFocusedElement && typeof lastFocusedElement.focus === 'function') {
     lastFocusedElement.focus();
   }

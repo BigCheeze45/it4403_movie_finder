@@ -45,8 +45,6 @@ const appState = {
 };
 
 const dom = {
-  tabButtons: Array.from(document.querySelectorAll('[data-tab]')),
-  tabPanels: Array.from(document.querySelectorAll('[data-panel]')),
   detailDialog: document.getElementById('detail-dialog'),
   detailDialogBody: document.getElementById('detail-dialog-body'),
 };
@@ -55,16 +53,16 @@ function navigateToTab(tab, { pushHistory = true, searchParams = null } = {}) {
   const targetTab = VALID_TABS.has(tab) ? tab : 'trending';
   appState.activeTab = targetTab;
 
-  dom.tabButtons.forEach((btn) => {
-    const active = btn.dataset.tab === targetTab;
-    btn.classList.toggle('is-active', active);
-    btn.setAttribute('aria-selected', String(active));
+  $('[data-tab]').each(function () {
+    const $btn = $(this);
+    const active = $btn.attr('data-tab') === targetTab;
+    $btn.toggleClass('is-active', active).attr('aria-selected', String(active));
   });
 
-  dom.tabPanels.forEach((panel) => {
-    const active = panel.dataset.panel === targetTab;
-    panel.classList.toggle('is-active', active);
-    panel.hidden = !active;
+  $('[data-panel]').each(function () {
+    const $panel = $(this);
+    const active = $panel.attr('data-panel') === targetTab;
+    $panel.toggleClass('is-active', active).prop('hidden', !active);
   });
 
   if (pushHistory) {
@@ -490,65 +488,47 @@ async function openPersonModal(personId, { pushHistory = true } = {}) {
 }
 
 function bindGlobalEvents() {
-  document.addEventListener('click', (event) => {
-    const navTrigger = event.target.closest('[data-tab], [data-nav]');
-    if (navTrigger) {
+  $(document)
+    .on('click', '[data-tab], [data-nav]', function (event) {
       event.preventDefault();
-      const target = navTrigger.dataset.tab || navTrigger.dataset.nav;
+      const $trigger = $(this);
+      const target = $trigger.attr('data-tab') || $trigger.attr('data-nav');
       navigateToTab(target);
-      return;
-    }
-
-    const closeBtn = event.target.closest('[data-close-dialog]');
-    if (closeBtn) {
-      const dialogId = closeBtn.dataset.closeDialog;
+    })
+    .on('click', '[data-close-dialog]', function () {
+      const dialogId = $(this).attr('data-close-dialog');
       const dialogEl = document.getElementById(dialogId);
       if (dialogEl) closeDialogCleanly(dialogEl);
-      return;
-    }
-
-    const movieTrigger = event.target.closest('[data-open-movie]');
-    if (movieTrigger) {
+    })
+    .on('click', '[data-open-movie]', function () {
       appState.modalHistory = [];
-      openMovieModal(Number(movieTrigger.dataset.openMovie), { pushHistory: true });
-      return;
-    }
-
-    const personTrigger = event.target.closest('[data-open-person]');
-    if (personTrigger) {
+      openMovieModal(Number($(this).attr('data-open-movie')), { pushHistory: true });
+    })
+    .on('click', '[data-open-person]', function () {
       appState.modalHistory = [];
-      openPersonModal(Number(personTrigger.dataset.openPerson), { pushHistory: true });
-      return;
-    }
-
-    const modalMovieTrigger = event.target.closest('[data-modal-movie]');
-    if (modalMovieTrigger) {
-      openMovieModal(Number(modalMovieTrigger.dataset.modalMovie), { pushHistory: true });
-      return;
-    }
-
-    const modalPersonTrigger = event.target.closest('[data-modal-person]');
-    if (modalPersonTrigger) {
-      openPersonModal(Number(modalPersonTrigger.dataset.modalPerson), { pushHistory: true });
-      return;
-    }
-
-    const quickLogBtn = event.target.closest('[data-quick-log]');
-    if (quickLogBtn) {
+      openPersonModal(Number($(this).attr('data-open-person')), { pushHistory: true });
+    })
+    .on('click', '[data-modal-movie]', function () {
+      openMovieModal(Number($(this).attr('data-modal-movie')), { pushHistory: true });
+    })
+    .on('click', '[data-modal-person]', function () {
+      openPersonModal(Number($(this).attr('data-modal-person')), { pushHistory: true });
+    })
+    .on('click', '[data-quick-log]', function () {
+      const $btn = $(this);
+      const rawYear = $btn.attr('data-movie-year');
       const prefillMovie = {
-        tmdbId: Number(quickLogBtn.dataset.quickLog),
-        title: quickLogBtn.dataset.movieTitle || '',
-        releaseYear: quickLogBtn.dataset.movieYear === 'N/A' ? '' : (quickLogBtn.dataset.movieYear || ''),
-        posterPath: quickLogBtn.dataset.moviePoster || '',
+        tmdbId: Number($btn.attr('data-quick-log')),
+        title: $btn.attr('data-movie-title') || '',
+        releaseYear: rawYear === 'N/A' ? '' : (rawYear || ''),
+        posterPath: $btn.attr('data-movie-poster') || '',
       };
       if (dom.detailDialog.open) {
         closeDialogCleanly(dom.detailDialog);
       }
       openDiaryFormModal({ prefillMovie });
-      return;
-    }
-
-    if (event.target.closest('#detail-back-btn')) {
+    })
+    .on('click', '#detail-back-btn', () => {
       if (appState.modalHistory.length > 1) {
         appState.modalHistory.pop();
         const prev = appState.modalHistory[appState.modalHistory.length - 1];
@@ -558,29 +538,28 @@ function bindGlobalEvents() {
           openPersonModal(prev.id, { pushHistory: false });
         }
       }
-      return;
-    }
+    })
+    .on('click', '[data-credit-filter]', function () {
+      if (!dom.detailDialogBody._personRecord) return;
+      const $clicked = $(this);
+      const filter = $clicked.attr('data-credit-filter');
+      $(dom.detailDialogBody)
+        .find('[data-credit-filter]')
+        .each(function () {
+          $(this).toggleClass('is-active', this === $clicked[0]);
+        });
+      $('#person-filmography-container').html(
+        renderPersonCredits(dom.detailDialogBody._personRecord, filter),
+      );
+    });
 
-    const creditFilterBtn = event.target.closest('[data-credit-filter]');
-    if (creditFilterBtn && dom.detailDialogBody._personRecord) {
-      const filter = creditFilterBtn.dataset.creditFilter;
-      dom.detailDialogBody.querySelectorAll('[data-credit-filter]').forEach((btn) => {
-        btn.classList.toggle('is-active', btn === creditFilterBtn);
-      });
-      const container = document.getElementById('person-filmography-container');
-      if (container) {
-        container.innerHTML = renderPersonCredits(dom.detailDialogBody._personRecord, filter);
-      }
+  $(dom.detailDialog).on('click', function (event) {
+    if (event.target === this) {
+      closeDialogCleanly(this);
     }
   });
 
-  dom.detailDialog.addEventListener('click', (event) => {
-    if (event.target === dom.detailDialog) {
-      closeDialogCleanly(dom.detailDialog);
-    }
-  });
-
-  window.addEventListener('popstate', () => {
+  $(window).on('popstate', () => {
     const route = parseRouteFromHash();
     if (route.tab === 'search') {
       applySearchRoute(route);
@@ -610,4 +589,4 @@ function init() {
   }
 }
 
-init();
+$(init);
