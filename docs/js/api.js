@@ -67,31 +67,60 @@ export async function tmdbRequest(endpointPath, params = {}, { signal, skipCache
     if (cached) return cached;
   }
 
-  const proxyUrl = buildProxyUrl(tmdbUrl);
-  const response = await fetch(proxyUrl, {
-    method: 'GET',
-    headers: {
-      Accept: 'application/json',
-    },
-    signal,
-  });
-
-  if (!response.ok) {
-    let details = `HTTP ${response.status}`;
-    try {
-      const errBody = await response.json();
-      if (errBody && (errBody.status_message || errBody.error)) {
-        details = errBody.status_message || errBody.error;
-      }
-    } catch {
-      // Keep status code message
-    }
-    const err = new Error(`TMDB proxy request failed: ${details}`);
-    err.status = response.status;
-    throw err;
+  if (signal?.aborted) {
+    throw new DOMException('The operation was aborted.', 'AbortError');
   }
 
-  const data = await response.json();
+  const proxyUrl = buildProxyUrl(tmdbUrl);
+  const data = await new Promise((resolve, reject) => {
+    let jqXhr = null;
+    const onAbort = () => {
+      jqXhr?.abort();
+    };
+
+    jqXhr = $.ajax({
+      url: proxyUrl,
+      method: 'GET',
+      dataType: 'json',
+      headers: {
+        Accept: 'application/json',
+      },
+    });
+
+    signal?.addEventListener('abort', onAbort, { once: true });
+
+    jqXhr
+      .done((response) => {
+        resolve(response);
+      })
+      .fail((xhr, textStatus, errorThrown) => {
+        if (textStatus === 'abort' || signal?.aborted) {
+          reject(new DOMException('The operation was aborted.', 'AbortError'));
+          return;
+        }
+
+        let details = xhr.status ? `HTTP ${xhr.status}` : (errorThrown || textStatus || 'Network error');
+        let errBody = xhr.responseJSON;
+        if (!errBody && xhr.responseText) {
+          try {
+            errBody = JSON.parse(xhr.responseText);
+          } catch {
+            // Keep status code message
+          }
+        }
+        if (errBody && (errBody.status_message || errBody.error)) {
+          details = errBody.status_message || errBody.error;
+        }
+
+        const err = new Error(`TMDB proxy request failed: ${details}`);
+        err.status = xhr.status;
+        reject(err);
+      })
+      .always(() => {
+        signal?.removeEventListener('abort', onAbort);
+      });
+  });
+
   writeCache(tmdbUrl, data);
   return data;
 }

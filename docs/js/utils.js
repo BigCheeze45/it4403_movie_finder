@@ -13,18 +13,19 @@ export const VALID_TABS = new Set(['trending', 'search', 'diary']);
 let lastFocusedElement = null;
 
 export function showToast(message, variant = 'info') {
-  const toastRegion = document.getElementById('toast-region');
-  if (!toastRegion) return;
+  const $toastRegion = $('#toast-region');
+  if (!$toastRegion.length) return;
 
-  const toast = document.createElement('div');
-  toast.className = `toast toast-${variant}`;
-  toast.textContent = message;
-  toastRegion.appendChild(toast);
-
-  window.setTimeout(() => {
-    toast.classList.add('is-leaving');
-    window.setTimeout(() => toast.remove(), 220);
-  }, 3200);
+  $('<div>')
+    .addClass(`toast toast-${variant}`)
+    .text(message)
+    .hide()
+    .appendTo($toastRegion)
+    .fadeIn(180)
+    .delay(3000)
+    .fadeOut(220, function () {
+      $(this).remove();
+    });
 }
 
 export function formatYear(dateString) {

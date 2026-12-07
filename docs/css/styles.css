@@ -1030,7 +1030,7 @@ h3 {
 }
 
 .diary-notes.is-empty {
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-style: italic;
 }
 

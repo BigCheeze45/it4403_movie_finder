@@ -213,27 +213,28 @@ function renderDiaryStarPicker(activeRating, previewRating = null) {
   const hasHalf = displayRating - full >= 0.5;
   const currentRounded = Math.round(Number(activeRating) || 0);
 
-  Array.from(dom.diaryStarPicker.children).forEach((btn, idx) => {
-    const starNum = idx + 1;
-    let filled = false;
-    btn.classList.remove('is-full', 'is-half', 'is-empty');
+  $('#diary-star-picker')
+    .children('[data-star-value]')
+    .each(function (idx) {
+      const starNum = idx + 1;
+      let stateClass = 'is-empty';
+      let filled = false;
 
-    if (starNum <= full) {
-      btn.classList.add('is-full');
-      filled = true;
-    } else if (starNum === full + 1 && hasHalf) {
-      btn.classList.add('is-half');
-      filled = true;
-    } else {
-      btn.classList.add('is-empty');
-    }
+      if (starNum <= full) {
+        stateClass = 'is-full';
+        filled = true;
+      } else if (starNum === full + 1 && hasHalf) {
+        stateClass = 'is-half';
+        filled = true;
+      }
 
-    btn.setAttribute('aria-checked', String(starNum === currentRounded));
-    const svg = btn.querySelector('svg');
-    if (svg) {
-      svg.setAttribute('fill', filled ? 'currentColor' : 'none');
-    }
-  });
+      $(this)
+        .removeClass('is-full is-half is-empty')
+        .addClass(stateClass)
+        .attr('aria-checked', String(starNum === currentRounded))
+        .find('svg')
+        .attr('fill', filled ? 'currentColor' : 'none');
+    });
 }
 
 function setDiaryRating(ratingValue) {
@@ -542,35 +543,31 @@ export function bindDiaryEvents({ onDiaryChange } = {}) {
     }
   });
 
-  dom.diaryStarPicker.addEventListener('click', (event) => {
-    const starBtn = event.target.closest('[data-star-value]');
-    if (!starBtn) return;
-    setDiaryRating(Number(starBtn.dataset.starValue));
-  });
-
-  dom.diaryStarPicker.addEventListener('mouseover', (event) => {
-    const starBtn = event.target.closest('[data-star-value]');
-    if (!starBtn) return;
-    renderDiaryStarPicker(dom.diaryRatingInput.value, Number(starBtn.dataset.starValue));
-  });
-
-  dom.diaryStarPicker.addEventListener('mouseleave', () => {
-    renderDiaryStarPicker(dom.diaryRatingInput.value);
-  });
-
-  dom.diaryStarPicker.addEventListener('keydown', (event) => {
-    if (event.key === 'ArrowRight' || event.key === 'ArrowUp') {
-      event.preventDefault();
-      const next = Math.min(5, Math.floor(Number(dom.diaryRatingInput.value) || 0) + 1);
-      setDiaryRating(next);
-      dom.diaryStarPicker.querySelector(`[data-star-value="${next}"]`)?.focus();
-    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') {
-      event.preventDefault();
-      const next = Math.max(1, Math.ceil(Number(dom.diaryRatingInput.value) || 1) - 1);
-      setDiaryRating(next);
-      dom.diaryStarPicker.querySelector(`[data-star-value="${next}"]`)?.focus();
-    }
-  });
+  $('#diary-star-picker')
+    .on('click mouseover', '[data-star-value]', function (event) {
+      const starValue = Number($(this).attr('data-star-value'));
+      if (event.type === 'click') {
+        setDiaryRating(starValue);
+      } else {
+        renderDiaryStarPicker(dom.diaryRatingInput.value, starValue);
+      }
+    })
+    .on('mouseleave', () => {
+      renderDiaryStarPicker(dom.diaryRatingInput.value);
+    })
+    .on('keydown', (event) => {
+      if (event.key === 'ArrowRight' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        const next = Math.min(5, Math.floor(Number(dom.diaryRatingInput.value) || 0) + 1);
+        setDiaryRating(next);
+        $('#diary-star-picker').find(`[data-star-value="${next}"]`).trigger('focus');
+      } else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') {
+        event.preventDefault();
+        const next = Math.max(1, Math.ceil(Number(dom.diaryRatingInput.value) || 1) - 1);
+        setDiaryRating(next);
+        $('#diary-star-picker').find(`[data-star-value="${next}"]`).trigger('focus');
+      }
+    });
 
   dom.diaryNotesInput.addEventListener('input', () => {
     dom.diaryNotesCount.textContent = String(dom.diaryNotesInput.value.length);
