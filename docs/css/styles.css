@@ -43,6 +43,15 @@
 html {
   color-scheme: dark;
   scroll-behavior: smooth;
+  scrollbar-gutter: stable;
+}
+
+html:has(.modal-dialog[open]),
+html.is-modal-open,
+body:has(.modal-dialog[open]),
+body.is-modal-open {
+  overflow: hidden;
+  overscroll-behavior: none;
 }
 
 body {
@@ -1140,6 +1149,7 @@ h3 {
   color: var(--text-primary);
   box-shadow: var(--shadow-modal);
   overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 .modal-dialog.modal-form {
@@ -1155,6 +1165,7 @@ h3 {
   position: relative;
   max-height: calc(100vh - 36px);
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .modal-close-btn {
@@ -1679,6 +1690,7 @@ h3 {
   box-shadow: var(--shadow-modal);
   max-height: 240px;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .lookup-status {

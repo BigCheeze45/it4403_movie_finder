@@ -108,17 +108,29 @@ export function setBanner(element, message, type = 'error') {
   element.innerHTML = `<span>${escapeHtml(message)}</span>`;
 }
 
+function syncModalScrollLock() {
+  const hasOpenModal = Boolean(document.querySelector('.modal-dialog[open]'));
+  document.documentElement.classList.toggle('is-modal-open', hasOpenModal);
+  document.body?.classList.toggle('is-modal-open', hasOpenModal);
+}
+
 export function openDialogCleanly(dialogEl) {
   lastFocusedElement = document.activeElement;
+  if (!dialogEl.dataset.scrollLockBound) {
+    dialogEl.dataset.scrollLockBound = 'true';
+    dialogEl.addEventListener('close', syncModalScrollLock);
+  }
   if (!dialogEl.open) {
     dialogEl.showModal();
   }
+  syncModalScrollLock();
 }
 
 export function closeDialogCleanly(dialogEl) {
   if (dialogEl.open) {
     dialogEl.close();
   }
+  syncModalScrollLock();
   if (lastFocusedElement && typeof lastFocusedElement.focus === 'function') {
     lastFocusedElement.focus();
   }
